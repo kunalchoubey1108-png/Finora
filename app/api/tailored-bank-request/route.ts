@@ -12,8 +12,8 @@ export async function POST(request: Request) {
   }
 
   const reference = `TBD-${Date.now().toString(36).toUpperCase()}`;
+  // Demo only: the request is validated but deliberately not stored, sent or logged,
+  // so no personal data (name, email) reaches the server logs.
   // Replace this hand-off point with CRM/email delivery when that integration is connected.
-  console.info("Tailored bank deployment request", { reference, ...payload, bid });
-
-  return NextResponse.json({ reference }, { status: 201 });
+  return NextResponse.json({ reference, demo: true }, { status: 201 });
 }
