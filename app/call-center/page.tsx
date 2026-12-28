@@ -170,7 +170,11 @@ export default function CallCenterPage() {
       if (data?.ok) {
         const record = addCallRecord(activeAgent, DEMO_LEAD.name, phone, data);
         setSelectedCallId(record.id);
-        setNotice("Call request accepted. Refresh its status to retrieve live results.");
+        setNotice(
+          data.status === "simulated"
+            ? "Demo mode: this call was simulated and no real call was placed."
+            : "Call request accepted. Refresh its status to retrieve live results."
+        );
       } else {
         setNotice("Call failed: " + (data?.error ?? "Unknown error"));
       }

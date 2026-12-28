@@ -122,8 +122,12 @@ Copy the example environment file if needed:
 cp .env.example .env.local
 ```
 
-Before placing any live CALL-E calls in production or Vercel, add the following environment variable in the deployment platform:
+**Demo mode is the default.** Without any configuration, call-center actions are simulated and no real phone call is ever placed, so the public demo is safe to leave open.
 
+Live calling needs all of the following, set in the deployment platform:
+
+- `ENABLE_LIVE_CALLS` — must be exactly `true`
+- `CALLE_ALLOWED_NUMBERS` — comma-separated numbers (international format) that live calls may reach; any other number is rejected
 - `CALLE_TOKEN_CACHE_JSON` — the raw JSON content of the CALL-E token cache (`token.json` from the CALL-E CLI auth flow)
 - `CALLE_SERVER_URL` — optional, only if you are using a non-default CALL-E MCP endpoint
 
@@ -132,6 +136,8 @@ Example Vercel setup:
 ```text
 Project → Settings → Environment Variables
 
+ENABLE_LIVE_CALLS = true
+CALLE_ALLOWED_NUMBERS = +919876543210
 CALLE_TOKEN_CACHE_JSON = {"token":{"access_token":"...","token_type":"Bearer","expires_in":3600}}
 CALLE_SERVER_URL = https://seleven-mcp-sg.airudder.com/mcp/openagent_oauth
 ```

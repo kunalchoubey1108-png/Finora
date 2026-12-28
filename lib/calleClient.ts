@@ -6,7 +6,7 @@
  * dependency and its token cache is reconstructed in the function's writable
  * temporary directory from the encrypted CALLE_TOKEN_CACHE_JSON secret.
  */
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { mkdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -55,6 +55,42 @@ export type CalleStatus = {
   result?: CalleRun["result"];
   [key: string]: unknown;
 };
+
+// ─── Live-call safety ────────────────────────────────────────────────────────
+// The public demo must never dial a real phone. Live calling needs an explicit
+// opt-in (ENABLE_LIVE_CALLS=true plus a CALL-E token) AND the destination must
+// be on CALLE_ALLOWED_NUMBERS. Otherwise calls are simulated.
+const DEMO_PREFIX = "demo-";
+const E164 = /^\+[1-9]\d{7,14}$/;
+
+export function liveCallsEnabled(): boolean {
+  return process.env.ENABLE_LIVE_CALLS === "true" && !!process.env.CALLE_TOKEN_CACHE_JSON;
+}
+
+function allowedNumbers(): string[] {
+  return (process.env.CALLE_ALLOWED_NUMBERS ?? "")
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+}
+
+function assertValidPhone(toPhone: string) {
+  if (!E164.test(toPhone)) {
+    throw new Error("Phone number must be in international format, for example +919876543210.");
+  }
+}
+
+function assertLiveCallAllowed(toPhone: string) {
+  assertValidPhone(toPhone);
+  if (!allowedNumbers().includes(toPhone)) {
+    throw new Error("This number is not on the allowed list for live calls.");
+  }
+}
+
+function simulateRun(): CalleRun {
+  const id = randomUUID();
+  return { run_id: `${DEMO_PREFIX}${id}`, plan_id: `${DEMO_PREFIX}plan-${id}`, status: "simulated" };
+}
 
 function prepareTokenCache() {
   const rawTokenCache = process.env.CALLE_TOKEN_CACHE_JSON;
@@ -115,19 +151,22 @@ async function runCalle(args: string[]) {
   return JSON.parse(stdout) as Record<string, unknown>;
 }
 
-export function planCall(params: {
+export async function planCall(params: {
   toPhone: string;
   goal: string;
   language?: string;
   region?: string;
 }): Promise<CallePlan> {
+  if (!liveCallsEnabled()) throw new Error("Live calling is disabled on this deployment.");
+  assertLiveCallAllowed(params.toPhone);
   const args = ["call", "plan", "--to-phone", params.toPhone, "--goal", params.goal, "--json"];
   if (params.language) args.push("--language", params.language);
   if (params.region) args.push("--region", params.region);
   return runCalle(args) as Promise<CallePlan>;
 }
 
-export function runCall(planId: string, confirmToken: string): Promise<CalleRun> {
+export async function runCall(planId: string, confirmToken: string): Promise<CalleRun> {
+  if (!liveCallsEnabled()) throw new Error("Live calling is disabled on this deployment.");
   return runCalle([
     "call",
     "run",
@@ -139,16 +178,32 @@ export function runCall(planId: string, confirmToken: string): Promise<CalleRun>
   ]) as Promise<CalleRun>;
 }
 
-export function getCallStatus(runId: string): Promise<CalleStatus> {
+export async function getCallStatus(runId: string): Promise<CalleStatus> {
+  if (runId.startsWith(DEMO_PREFIX)) {
+    return {
+      run_id: runId,
+      status: "simulated",
+      result: {
+        summary: "Simulated call. Demo mode is on, so no real call was placed.",
+        outcome: "simulated",
+      },
+    };
+  }
+  if (!liveCallsEnabled()) throw new Error("Live calling is disabled on this deployment.");
   return runCalle(["call", "status", "--run-id", runId, "--json"]) as Promise<CalleStatus>;
 }
 
-export function startCall(params: {
+export async function startCall(params: {
   toPhone: string;
   goal: string;
   language?: string;
   region?: string;
 }): Promise<CalleRun> {
+  if (!liveCallsEnabled()) {
+    assertValidPhone(params.toPhone);
+    return simulateRun();
+  }
+  assertLiveCallAllowed(params.toPhone);
   const args = ["call", "start", "--to-phone", params.toPhone, "--goal", params.goal, "--json"];
   if (params.language) args.push("--language", params.language);
   if (params.region) args.push("--region", params.region);

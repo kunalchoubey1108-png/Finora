@@ -55,10 +55,10 @@ export default function TailoredBankingPage() {
           <section className="editorial-card p-6 md:p-8">
             {status === "sent" ? (
               <div className="editorial-artifact p-8 text-center">
-                <p className="editorial-eyebrow">Request received</p>
+                <p className="editorial-eyebrow">Demo request validated</p>
                 <h2 className="font-display mt-3 text-4xl tracking-[-0.03em]">Thank you.</h2>
                 <p className="mx-auto mt-4 max-w-md text-[#777b86]">
-                  Your tailored-deployment request has been routed to the developer team. Reference: {reference}
+                  This is a demo form. Your details were checked but not stored or sent to anyone. Reference: {reference}
                 </p>
                 <button onClick={() => setStatus("idle")} className="editorial-pill editorial-pill--ghost mt-7">
                   Submit another request

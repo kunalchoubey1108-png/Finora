@@ -5,3 +5,6 @@ out
 npm-debug.log*
 .env*
 .vercel
+
+*.tsbuildinfo
+!.env.example
